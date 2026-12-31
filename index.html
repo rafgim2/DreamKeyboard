@@ -7,14 +7,12 @@
   <meta name="theme-color" content="#10171c">
   <title>DreamKeyboard: teclado virtual y MIDI en el navegador</title>
 <link rel="canonical" href="https://rafgim2.github.io/DreamKeyboard/">
-<meta name="description" content="Toca un teclado virtual desde el navegador y utiliza un instrumento MIDI compatible con DreamKeyboard, de Rafael Gimeno.">
+<meta name="description" content="Interpreta archivos MIDI con el teclado físico o las filas táctiles de matiz dinámico de DreamKeyboard, la aplicación musical de Rafael Gimeno.">
   <!-- Shim para evitar error de require -->
   <script>
     window.require = function() {};
   </script>
   <!-- Scripts MIDI y soundfont -->
-  <script src="https://cdn.jsdelivr.net/npm/webmidiapishim"></script>
-  <script src="https://cdn.jsdelivr.net/npm/webmidi@2"></script>
   <script src="https://cdn.jsdelivr.net/gh/gasman/jasmid@master/stream.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/gasman/jasmid@master/midifile.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/soundfont-player@0.12.0/dist/soundfont-player.min.js"></script>
@@ -198,7 +196,7 @@
       margin: 0 0 10px;
       user-select: none;
     }
-    #dynamicMarkingsContainer > div {
+    #dynamicMarkingsContainer > .dynamic-row {
       display: flex;
       position: relative;
       align-items: center;
@@ -214,19 +212,19 @@
       background-color: var(--bg);
       transition: background-color .18s ease, border-color .18s ease;
     }
-    #dynamicMarkingsContainer > div::before {
+    #dynamicMarkingsContainer > .dynamic-row::before {
       color: var(--gold);
       font: italic 19px Georgia, serif;
       min-width: 36px;
       text-align: left;
     }
-    #dynamicMarkingsContainer > div:nth-child(1)::before { content: "ff"; }
-    #dynamicMarkingsContainer > div:nth-child(2)::before { content: "f"; }
-    #dynamicMarkingsContainer > div:nth-child(3)::before { content: "mf"; }
-    #dynamicMarkingsContainer > div:nth-child(4)::before { content: "mp"; }
-    #dynamicMarkingsContainer > div:nth-child(5)::before { content: "p"; }
-    #dynamicMarkingsContainer > div:nth-child(6)::before { content: "pp"; }
-    #dynamicMarkingsContainer > div.active-row { border-color: var(--gold); }
+    #dynamicMarkingsContainer > .dynamic-row:nth-child(1)::before { content: "ff"; }
+    #dynamicMarkingsContainer > .dynamic-row:nth-child(2)::before { content: "f"; }
+    #dynamicMarkingsContainer > .dynamic-row:nth-child(3)::before { content: "mf"; }
+    #dynamicMarkingsContainer > .dynamic-row:nth-child(4)::before { content: "mp"; }
+    #dynamicMarkingsContainer > .dynamic-row:nth-child(5)::before { content: "p"; }
+    #dynamicMarkingsContainer > .dynamic-row:nth-child(6)::before { content: "pp"; }
+    #dynamicMarkingsContainer > .dynamic-row.active-row { border-color: var(--gold); }
     #instructions {
       color: var(--muted);
       font-size: 13px;
@@ -249,6 +247,37 @@
       #fileName { grid-column: 1; grid-row: 2; }
       #pedalBtn { grid-column: 1/-1; }
     }
+
+    #appStatus, .usage-help {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    .usage-help { margin: 0 0 13px; }
+    #appStatus:empty { display: none; }
+    #appStatus[data-state="error"], #fileName[data-state="error"] { color: #ffb5a8; font-style: normal; }
+    #appStatus[data-state="ready"] { color: #a4d8c0; }
+    button:disabled { opacity: .58; cursor: not-allowed; box-shadow: none !important; }
+    #dynamicMarkingsContainer > .dynamic-row {
+      display: grid;
+      grid-template-columns: 35px minmax(0, 1fr) max-content;
+      gap: 8px;
+      padding: 7px 12px;
+      min-height: 42px;
+      font-weight: 500;
+      text-align: left;
+      border-radius: 7px;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    #dynamicMarkingsContainer > .dynamic-row > span { min-width: 0; overflow-wrap: anywhere; }
+    #dynamicMarkingsContainer > .dynamic-row > small { color: var(--muted); font-size: 11px; }
+    #dynamicMarkingsContainer > .dynamic-row:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    #dynamicMarkingsContainer > .dynamic-row:hover:not(.active-row) { border-color: var(--gold); }
+    @media (max-width: 350px) { #dynamicMarkingsContainer > .dynamic-row { padding-inline: 8px; gap: 5px; } }
   </style>
 </head>
 <body>
@@ -261,15 +290,15 @@
     <div class="dream-thread" aria-hidden="true"></div>
     <!-- Contenedor con las 6 filas de matiz dinámico (de arriba a abajo: Fortissimo a Pianissimo) -->
     <div id="dynamicMarkingsContainer">
-      <div>Fortissimo</div>
-      <div>Forte</div>
-      <div>Mezzo-forte</div>
-      <div>Mezzo-piano</div>
-      <div>Piano</div>
-      <div>Pianissimo</div>
+      <button type="button" class="dynamic-row" aria-pressed="false" aria-label="Fortissimo (F1–F12)"><span>Fortissimo</span><small>F1–F12</small></button>
+      <button type="button" class="dynamic-row" aria-pressed="false" aria-label="Forte (1–0)"><span>Forte</span><small>1–0</small></button>
+      <button type="button" class="dynamic-row" aria-pressed="false" aria-label="Mezzo-forte (Q–P)"><span>Mezzo-forte</span><small>Q–P</small></button>
+      <button type="button" class="dynamic-row" aria-pressed="false" aria-label="Mezzo-piano (A–L)"><span>Mezzo-piano</span><small>A–L</small></button>
+      <button type="button" class="dynamic-row" aria-pressed="false" aria-label="Piano (Z–M)"><span>Piano</span><small>Z–M</small></button>
+      <button type="button" class="dynamic-row" aria-pressed="false" aria-label="Pianissimo (Espacio)"><span>Pianissimo</span><small>Espacio</small></button>
     </div>
     <div id="instructions">
-      Presiona las teclas del teclado físico. El número de fila determina el matiz dinámico.
+      Toca una fila o pulsa las teclas de tu teclado físico; cada fila corresponde a un matiz dinámico.
     </div>
     <div id="buttons">
       <!-- Cargar archivo MIDI desde el equipo -->
@@ -290,187 +319,200 @@
           <option value="Satie Gymnopedie n1.mid">Satie - Gymnopedie n1.mid</option>
         </select>
       </div>
-      <div id="fileName"></div>
+      <div id="fileName" role="status" aria-live="polite"></div>
       <button id="pedalBtn">Pedal ON</button>
     </div>
+    <p id="appStatus" role="status" aria-live="polite"></p>
   </div>
 
   <script>
-    // VARIABLES PARA LAS NOTAS MIDI
-    var notesToPlay = [];
-    var currentNoteIndex = 0;
+    // Carga de partituras: nunca sustituir una obra válida por una petición antigua o fallida.
+    const midiFile = document.getElementById('midiFile');
+    const sampleSongs = document.getElementById('sampleSongs');
+    const fileNameEl = document.getElementById('fileName');
+    const appStatus = document.getElementById('appStatus');
+    let notesToPlay = [], currentNoteIndex = 0;
+    let activeFileName = '', fileLoading = false, fileRequestId = 0, fileAbort = null;
 
-    // CONFIGURACIÓN DEL AUDIO
-    var audioContext = new (window.AudioContext || window.webkitAudioContext)();
-
-    // Filtros para suavizar el sonido
-    var highpass = audioContext.createBiquadFilter();
-    highpass.type = "highpass";
-    highpass.frequency.value = 200;
-    var lowpass = audioContext.createBiquadFilter();
-    lowpass.type = "lowpass";
-    lowpass.frequency.value = 1500;
-    highpass.connect(lowpass);
-    lowpass.connect(audioContext.destination);
-
-    // Cargar el instrumento (Soundfont)
-    var pianoInstrument = null;
-    if (window.Soundfont && typeof window.Soundfont.instrument === 'function') {
-      Soundfont.instrument(audioContext, 'acoustic_grand_piano', { soundfont: 'MusyngKite' })
-        .then(function(piano) {
-          pianoInstrument = piano;
-          console.log("Instrumento Acoustic Grand Piano (MusyngKite) cargado.");
-        })
-        .catch(function(error) {
-          console.error("Error al cargar el instrumento:", error);
-        });
-    } else {
-      console.error("No se encontró el método instrument en Soundfont.");
+    function setStatus(message, state = 'normal') {
+      appStatus.textContent = message;
+      appStatus.dataset.state = state;
     }
+    function fileMessage(message, state = 'normal') {
+      fileNameEl.textContent = message;
+      fileNameEl.dataset.state = state;
+    }
+    function beginFileLoad(name) {
+      fileRequestId++;
+      if (fileAbort) fileAbort.abort();
+      fileAbort = null;
+      fileLoading = true;
+      pauseForFileChange();
+      fileMessage('Cargando «' + name + '»…');
+      return fileRequestId;
+    }
+    function extractNotesFromMidi(midi) {
+      if (!midi || !Array.isArray(midi.tracks)) throw Error('MIDI inválido');
+      const notes = [];
+      for (const track of midi.tracks) {
+        let absoluteTime = 0;
+        for (const event of track) {
+          absoluteTime += Number(event.deltaTime) || 0;
+          // NoteOn con velocidad cero equivale a NoteOff, no a otra nota.
+          if (event.subtype === 'noteOn' && event.velocity !== 0 &&
+              Number.isInteger(event.noteNumber) && event.noteNumber >= 0 && event.noteNumber <= 127) {
+            notes.push({ noteNumber: event.noteNumber, time: absoluteTime });
+          }
+        }
+      }
+      if (!notes.length) throw Error('No hay notas reproducibles');
+      return notes.sort((a, b) => a.time - b.time);
+    }
+    function readMidi(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(reader.error || Error('Archivo ilegible'));
+        reader.onload = () => {
+          try {
+            let raw = reader.result;
+            if (raw instanceof ArrayBuffer) {
+              const bytes = new Uint8Array(raw);
+              raw = '';
+              for (let i = 0; i < bytes.length; i += 32768) {
+                raw += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+              }
+            }
+            resolve(extractNotesFromMidi(new MidiFile(raw)));
+          } catch (error) { reject(error); }
+        };
+        reader.readAsArrayBuffer(blob);
+      });
+    }
+    function finishFileLoad(id, notes, name, sampleValue) {
+      if (id !== fileRequestId) return;
+      notesToPlay = notes;
+      currentNoteIndex = 0;
+      activeFileName = name;
+      fileLoading = false;
+      sampleSongs.value = sampleValue || '';
+      fileMessage(name);
+      onFileLoadDone();
+    }
+    function failFileLoad(id, error) {
+      if (id !== fileRequestId) return;
+      fileLoading = false;
+      sampleSongs.value = [...sampleSongs.options].some(option => option.value === activeFileName)
+        ? activeFileName : '';
+      fileMessage('No se pudo cargar el MIDI.' + (activeFileName
+        ? ' Se conserva «' + activeFileName + '».' : ' Selecciona otro archivo.'), 'error');
+      onFileLoadDone();
+    }
+    midiFile.addEventListener('change', async function() {
+      const file = this.files && this.files[0];
+      if (!file) return;
+      this.value = ''; // permite volver a cargar el mismo archivo tras corregirlo
+      const id = beginFileLoad(file.name);
+      try { finishFileLoad(id, await readMidi(file), file.name, ''); }
+      catch (error) { failFileLoad(id, error); }
+    });
+    async function loadMidiFromUrl(name) {
+      const id = beginFileLoad(name);
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      fileAbort = controller;
+      const timeout = controller ? setTimeout(() => controller.abort(), 20000) : 0;
+      try {
+        const url = 'https://raw.githubusercontent.com/rafgim2/DreamTwist/main/' + encodeURIComponent(name);
+        const response = await fetch(url, controller ? {signal: controller.signal} : undefined);
+        if (!response.ok) throw Error('HTTP ' + response.status);
+        finishFileLoad(id, await readMidi(await response.blob()), name, name);
+      } catch (error) { failFileLoad(id, error); }
+      finally {
+        clearTimeout(timeout);
+        if (id === fileRequestId) fileAbort = null;
+      }
+    }
+    let sampleSelectedByPointer = false;
+    sampleSongs.addEventListener('pointerdown', () => { sampleSelectedByPointer = true; });
+    sampleSongs.addEventListener('keydown', () => { sampleSelectedByPointer = false; });
+    sampleSongs.addEventListener('change', function() {
+      if (this.value) loadMidiFromUrl(this.value);
+      // Tras elegir con el ratón, poder interpretar desde el teclado sin otro clic.
+      if (sampleSelectedByPointer) this.blur();
+      sampleSelectedByPointer = false;
+    });
 
-    var defaultMidiNote = 60; // C4
-    var noteDuration = 3.0;
-    var pedalOn = true;
-    var activeNotes = {};
-
+    let audioContext = null, pianoInstrument = null, pianoPromise = null;
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    function ensureContext() {
+      if (!AudioCtor) return null;
+      if (!audioContext || audioContext.state === 'closed') {
+        try {
+          audioContext = new AudioCtor();
+          pianoInstrument = null;
+          pianoPromise = null;
+          configureAudio();
+        } catch (e) { audioContext = null; }
+      }
+      return audioContext;
+    }
+    function loadInstrument() {
+      const context = ensureContext();
+      if (!context || !window.Soundfont || typeof window.Soundfont.instrument !== 'function') {
+        setStatus('El sonido de piano no está disponible en este navegador.', 'error');
+        return Promise.resolve(false);
+      }
+      if (pianoInstrument) return Promise.resolve(true);
+      if (pianoPromise) return pianoPromise;
+      setStatus('Preparando el sonido de piano…');
+      pianoPromise = Promise.resolve().then(() => window.Soundfont.instrument(context,
+        'acoustic_grand_piano', {soundfont: 'MusyngKite'}))
+        .then(instrument => {
+          if (context !== audioContext) return false;
+          pianoInstrument = instrument;
+          setStatus('Listo. Pulsa una tecla o toca una fila.', 'ready');
+          return true;
+        }).catch(() => {
+          if (context === audioContext) setStatus('No se pudo cargar el piano. Vuelve a intentarlo.', 'error');
+          return false;
+        }).finally(() => { if (context === audioContext) pianoPromise = null; });
+      return pianoPromise;
+    }
+    async function activateAudio() {
+      const context = ensureContext();
+      if (!context) {
+        setStatus('Audio no disponible. Prueba otro navegador.', 'error');
+        return false;
+      }
+      // resume() debe invocarse directamente dentro del gesto del usuario (incluido iOS).
+      let resume;
+      try { resume = context.state === 'running' ? Promise.resolve() : context.resume(); }
+      catch (e) { resume = Promise.reject(e); }
+      try {
+        const [, loaded] = await Promise.all([resume, loadInstrument()]);
+        if (!loaded || context.state !== 'running') {
+          if (loaded) setStatus('El sonido está en pausa. Vuelve a intentarlo.', 'error');
+          return false;
+        }
+        return true;
+      } catch (error) {
+        setStatus('No fue posible activar el audio. Vuelve a intentarlo.', 'error');
+        return false;
+      }
+    }
     function midiNoteToNoteName(midi) {
-      var octave = Math.floor(midi / 12) - 1;
-      var noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const octave = Math.floor(midi / 12) - 1;
+      const noteNames = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
       return noteNames[midi % 12] + octave;
     }
-
-    // Calcula la ganancia en función de un valor "relativeY" (0 = arriba, 1 = abajo)
-    function computeEffectiveGain(relativeY) {
-      var minGain = 0.55;
-      var maxGain = 1.5;
-      return minGain + (maxGain - minGain) * (1 - relativeY);
+    // El índice solo avanza cuando el gesto realmente se ha podido reproducir.
+    function currentGroup() {
+      if (!notesToPlay.length) return { notes: [{noteNumber: 60}], end: 0 };
+      let end = currentNoteIndex + 1;
+      while (end < notesToPlay.length &&
+             Math.abs(notesToPlay[end].time - notesToPlay[currentNoteIndex].time) < 0.001) end++;
+      return { notes: notesToPlay.slice(currentNoteIndex, end), end };
     }
 
-    // Función para reproducir nota con pedal activado
-    function playPianoNote(gain, midiNote) {
-      if (pianoInstrument) {
-        var noteName = midiNoteToNoteName(midiNote);
-        var source = pianoInstrument.play(noteName, audioContext.currentTime, { 
-          gain: gain, 
-          duration: noteDuration, 
-          velocity: gain * 127 
-        });
-        var noteGain = audioContext.createGain();
-        noteGain.gain.setValueAtTime(gain, audioContext.currentTime);
-        source.disconnect();
-        source.connect(noteGain);
-        noteGain.gain.setValueAtTime(gain, audioContext.currentTime + 2);
-        noteGain.gain.linearRampToValueAtTime(0, audioContext.currentTime + 3);
-        noteGain.connect(highpass);
-        console.log("Nota reproducida (PEDAL ON):", noteName, "gain:", gain);
-      } else {
-        console.warn("El instrumento aún no se ha cargado.");
-      }
-    }
-
-    // Función para reproducir nota sin pedal (permitiendo detenerla en keyup)
-    function playNoteNonPedal(gain, midiNote) {
-      if (pianoInstrument) {
-        var noteName = midiNoteToNoteName(midiNote);
-        var source = pianoInstrument.play(noteName, audioContext.currentTime, {
-          gain: gain,
-          duration: 100,
-          velocity: gain * 127
-        });
-        var noteGain = audioContext.createGain();
-        noteGain.gain.setValueAtTime(gain, audioContext.currentTime);
-        source.disconnect();
-        source.connect(noteGain);
-        noteGain.connect(highpass);
-        console.log("Nota reproducida (SIN PEDAL):", noteName, "gain:", gain);
-        return {
-          source: source,
-          gainNode: noteGain,
-          stop: function() {
-            noteGain.gain.cancelScheduledValues(audioContext.currentTime);
-            noteGain.gain.setValueAtTime(noteGain.gain.value, audioContext.currentTime);
-            noteGain.gain.linearRampToValueAtTime(0, audioContext.currentTime + 0.2);
-            setTimeout(function(){
-              if (source.stop) { source.stop(); }
-            }, 250);
-          }
-        };
-      } else {
-        console.warn("El instrumento aún no se ha cargado.");
-      }
-    }
-
-    // Cargar archivo MIDI desde entrada de archivo
-    document.getElementById('midiFile').addEventListener('change', function(e) {
-      document.getElementById('fileName').textContent = e.target.files[0].name;
-      var reader = new FileReader();
-      reader.onload = function(e) {
-        try {
-          var midi = new MidiFile(e.target.result);
-          extractNotesFromMidi(midi);
-        } catch (error) {
-          console.error("Error al parsear el archivo MIDI:", error);
-        }
-      };
-      reader.readAsBinaryString(e.target.files[0]);
-    });
-
-    // Función para cargar un archivo MIDI desde una URL (opcional)
-    function loadMidiFromUrl(url, fileName) {
-      fetch(url)
-        .then(response => response.arrayBuffer())
-        .then(data => {
-          var reader = new FileReader();
-          reader.onload = function(e) {
-            try {
-              var midi = new MidiFile(e.target.result);
-              extractNotesFromMidi(midi);
-            } catch (error) {
-              console.error("Error al parsear el archivo MIDI:", error);
-            }
-          };
-          reader.readAsBinaryString(new Blob([data]));
-          document.getElementById('fileName').textContent = fileName;
-        })
-        .catch(error => console.error("Error al cargar el MIDI:", error));
-    }
-
-    // Función para cargar MIDI por defecto al iniciar (opcional)
-    function loadDefaultMidi() {
-      const defaultMidiUrl = "https://raw.githubusercontent.com/rafgim2/DreamTwist/main/Handel%20&%20Halvorsen%20Passacaglia.mid";
-      const defaultFileName = "Handel & Halvorsen Passacaglia.mid";
-      loadMidiFromUrl(defaultMidiUrl, defaultFileName);
-    }
-
-    function extractNotesFromMidi(midi) {
-      notesToPlay = [];
-      currentNoteIndex = 0;
-      var absoluteTime = 0;
-      midi.tracks.forEach(track => {
-        absoluteTime = 0;
-        track.forEach(event => {
-          if (event.deltaTime) {
-            absoluteTime += event.deltaTime;
-          }
-          if (event.subtype === 'noteOn') {
-            notesToPlay.push({
-              noteNumber: event.noteNumber,
-              time: absoluteTime
-            });
-          }
-        });
-      });
-      notesToPlay.sort((a, b) => a.time - b.time);
-      console.log("Notas MIDI extraídas:", notesToPlay);
-    }
-
-    // Cargar MIDI por defecto al iniciar (opcional)
-    document.addEventListener('DOMContentLoaded', function(){
-      loadDefaultMidi();
-    });
-
-    // Mapeo de teclas a filas de matiz dinámico.
-    // Se utiliza event.code para identificar la tecla y asignarla a una “fila” (0 a 5)
     const keyRowMap = {
       // Fila 0: Teclas de función (Fortissimo). Se previene su acción por defecto.
       'F1': 0, 'F2': 0, 'F3': 0, 'F4': 0, 'F5': 0, 'F6': 0, 'F7': 0, 'F8': 0, 'F9': 0, 'F10': 0, 'F11': 0, 'F12': 0,
@@ -487,114 +529,207 @@
       // Fila 5: Barra espaciadora (Pianissimo)
       'Space': 5
     };
+    const dynamicContainer = document.getElementById('dynamicMarkingsContainer');
+    const rows = [...dynamicContainer.children];
+    const pedalBtn = document.getElementById('pedalBtn');
+    const rowPalette = ['#71413e', '#72502f', '#614e35', '#514a36', '#3a4843', '#293c43'];
+    const ambientPalette = ['#241619', '#241d17', '#211d18', '#1d1d1a', '#172123', '#141d23'];
+    const held = new Map(), voices = new Set();
+    let pedalOn = true, highpass = null, lowpass = null;
 
-    const totalRows = 6; // De 0 a 5
+    function configureAudio() {
+      highpass = audioContext.createBiquadFilter();
+      highpass.type = 'highpass';
+      highpass.frequency.value = 200;
+      lowpass = audioContext.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.value = 1500;
+      highpass.connect(lowpass);
+      lowpass.connect(audioContext.destination);
+      const context = audioContext;
+      if (context.addEventListener) context.addEventListener('statechange', () => {
+        if (context === audioContext && context.state !== 'running' && (held.size || voices.size)) silenceAll();
+      });
+    }
+    function computeEffectiveGain(row) {
+      // Misma escala dinámica original: de 1.5 (ff) a 0.55 (pp).
+      return 0.55 + (1.5 - 0.55) * (1 - row / (rows.length - 1));
+    }
+    function updateRowFeedback() {
+      const rowSet = new Set([...held.values()].map(item => item.row));
+      rows.forEach((element, index) => {
+        const active = rowSet.has(index);
+        element.classList.toggle('active-row', active);
+        element.style.backgroundColor = active ? rowPalette[index] : '';
+        element.setAttribute('aria-pressed', String(active));
+      });
+      const latest = [...held.values()].pop();
+      document.body.style.backgroundColor = latest ? ambientPalette[latest.row] : '';
+    }
+    function finishVoice(voice) {
+      if (voice.stopped) return;
+      voice.stopped = true;
+      clearTimeout(voice.timer);
+      voices.delete(voice);
+      try { if (voice.source.stop) voice.source.stop(); } catch (_) {}
+      try { voice.source.disconnect(); } catch (_) {}
+      try { voice.gainNode.disconnect(); } catch (_) {}
+    }
+    function releaseVoice(voice) {
+      if (!voice || voice.stopped || voice.releasing) return;
+      voice.releasing = true;
+      clearTimeout(voice.timer);
+      if (voice.context.state !== 'running') { finishVoice(voice); return; }
+      try {
+        const time = voice.context.currentTime;
+        const param = voice.gainNode.gain;
+        if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(time);
+        else { const value = param.value; param.cancelScheduledValues(time); param.setValueAtTime(value, time); }
+        param.linearRampToValueAtTime(0, time + 0.2);
+        voice.timer = setTimeout(() => finishVoice(voice), 240);
+      } catch (_) { finishVoice(voice); }
+    }
+    function scheduleSustain(voice) {
+      if (!voice || voice.stopped || voice.releasing || voice.scheduledSustain) return;
+      voice.scheduledSustain = true;
+      clearTimeout(voice.timer);
+      const time = voice.context.currentTime;
+      try {
+        voice.gainNode.gain.setValueAtTime(voice.gain, time + 2.0);
+        voice.gainNode.gain.linearRampToValueAtTime(0, time + 3.0);
+      } catch (_) {}
+      voice.timer = setTimeout(() => finishVoice(voice), 3100);
+    }
+    function playVoice(gain, noteNumber) {
+      const context = audioContext;
+      // La ganancia se aplica una sola vez (antes se aplicaba al reproductor y al filtro).
+      const source = pianoInstrument.play(midiNoteToNoteName(noteNumber), context.currentTime,
+        {gain: 1, duration: pedalOn ? 3.0 : 100});
+      let gainNode;
+      try {
+        gainNode = context.createGain();
+        gainNode.gain.setValueAtTime(gain, context.currentTime);
+        source.disconnect();
+        source.connect(gainNode);
+        gainNode.connect(highpass);
+      } catch (error) {
+        try { source.stop(); } catch (_) {}
+        throw error;
+      }
+      const voice = {source, gainNode, context, gain, stopped: false, releasing: false,
+        timer: 0, scheduledSustain: false};
+      voices.add(voice);
+      if (pedalOn) scheduleSustain(voice);
+      else voice.timer = setTimeout(() => finishVoice(voice), 101000);
+      return voice;
+    }
+    async function startGesture(key, row) {
+      if (held.has(key) || fileLoading) return;
+      const item = {row, voices: []};
+      held.set(key, item);
+      updateRowFeedback();
+      const ready = await activateAudio();
+      // Si soltamos la tecla, cambiamos de obra o salimos mientras se desbloquea el audio,
+      // no se toca una nota atrasada ni se adelanta la partitura.
+      if (!ready || held.get(key) !== item || fileLoading) return;
+      const group = currentGroup();
+      try {
+        group.notes.forEach(note => item.voices.push(playVoice(computeEffectiveGain(row), note.noteNumber)));
+      } catch (_) {
+        item.voices.forEach(releaseVoice);
+        setStatus('No se pudo reproducir el piano. Vuelve a intentarlo.', 'error');
+        return;
+      }
+      currentNoteIndex = notesToPlay.length && group.end < notesToPlay.length ? group.end : 0;
+      if (appStatus.dataset.state !== 'ready') setStatus('Listo. Pulsa una tecla o toca una fila.', 'ready');
+    }
+    function endGesture(key) {
+      const item = held.get(key);
+      if (!item) return;
+      held.delete(key);
+      for (const voice of item.voices) {
+        if (pedalOn) scheduleSustain(voice);
+        else releaseVoice(voice);
+      }
+      updateRowFeedback();
+    }
+    function silenceAll() {
+      held.clear();
+      [...voices].forEach(releaseVoice);
+      updateRowFeedback();
+    }
+    function pauseForFileChange() {
+      silenceAll();
+    }
+    function onFileLoadDone() {}
 
-    // Manejo de eventos keydown: reproducir la nota correspondiente y prevenir el comportamiento por defecto
-    document.addEventListener('keydown', function(e) {
-      if (e.code in keyRowMap) {
-        e.preventDefault();
-      }
-      if (e.repeat) return;
-      if (!(e.code in keyRowMap)) return;
-
-      var rowIndex = keyRowMap[e.code]; // 0 (arriba) a 5 (abajo)
-      var relativeY = rowIndex / (totalRows - 1); // 0 a 1
-      var effectiveGain = computeEffectiveGain(relativeY);
-
-      // Feedback visual de las filas: tonos cálidos de la misma paleta que Piano Dream Apps.
-      var dynamicContainer = document.getElementById('dynamicMarkingsContainer');
-      var rows = dynamicContainer.children;
-      for (var i = 0; i < rows.length; i++) {
-        rows[i].style.backgroundColor = '';
-        rows[i].classList.remove('active-row');
-      }
-      var rowPalette = ['#71413e', '#72502f', '#614e35', '#514a36', '#3a4843', '#293c43'];
-      var ambientPalette = ['#241619', '#241d17', '#211d18', '#1d1d1a', '#172123', '#141d23'];
-      if (rows[rowIndex]) {
-        rows[rowIndex].style.backgroundColor = rowPalette[rowIndex];
-        rows[rowIndex].classList.add('active-row');
-      }
-      document.body.style.backgroundColor = ambientPalette[rowIndex];
-
-      // Reproduce la nota MIDI correspondiente...
-      var notesArray = [];
-      if (notesToPlay.length > 0 && currentNoteIndex < notesToPlay.length) {
-        var groupThreshold = 0.001;
-        var groupEnd = currentNoteIndex + 1;
-        while (groupEnd < notesToPlay.length &&
-               Math.abs(notesToPlay[groupEnd].time - notesToPlay[currentNoteIndex].time) < groupThreshold) {
-          groupEnd++;
-        }
-        for (var i = currentNoteIndex; i < groupEnd; i++) {
-          var note = notesToPlay[i];
-          if (pedalOn) {
-            playPianoNote(effectiveGain, note.noteNumber);
-          } else {
-            notesArray.push(playNoteNonPedal(effectiveGain, note.noteNumber));
-          }
-        }
-        currentNoteIndex = groupEnd;
-        if (currentNoteIndex >= notesToPlay.length) {
-          currentNoteIndex = 0;
-        }
-      } else {
-        if (pedalOn) {
-          playPianoNote(effectiveGain, defaultMidiNote);
-        } else {
-          notesArray.push(playNoteNonPedal(effectiveGain, defaultMidiNote));
-        }
-      }
-      if (!pedalOn) {
-        activeNotes[e.code] = notesArray;
-      }
+    function isControl(target, code) {
+      if (!(target instanceof Element)) return false;
+      if (target.closest('input, select, textarea, [contenteditable="true"]')) return true;
+      if (code === 'Space' && target.closest('button, a, label, [role="button"]')) return true;
+      return false;
+    }
+    document.addEventListener('keydown', event => {
+      if (!(event.code in keyRowMap) || event.ctrlKey || event.metaKey || event.altKey ||
+          event.isComposing || event.defaultPrevented || isControl(event.target, event.code)) return;
+      event.preventDefault();
+      if (!event.repeat) startGesture('key:' + event.code, keyRowMap[event.code]);
     });
+    document.addEventListener('keyup', event => endGesture('key:' + event.code));
 
-    // Manejo de eventos keyup para detener la(s) nota(s) si no está activado el pedal
-    document.addEventListener('keyup', function(e) {
-      if (e.code in activeNotes) {
-        activeNotes[e.code].forEach(function(noteObj) {
-          noteObj.stop();
-        });
-        delete activeNotes[e.code];
-        // Restaurar el color de la fila correspondiente
-        var dynamicContainer = document.getElementById('dynamicMarkingsContainer');
-        var rows = dynamicContainer.children;
-        var rowIndex = keyRowMap[e.code];
-        if (rows[rowIndex]) {
-          rows[rowIndex].style.backgroundColor = '';
-          rows[rowIndex].classList.remove('active-row');
-        }
-      }
+    // En teléfonos y tabletas también se puede tocar directamente la fila del matiz deseado.
+    rows.forEach((row, index) => {
+      row.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        try { row.setPointerCapture(event.pointerId); } catch (_) {}
+        startGesture('pointer:' + event.pointerId, index);
+      });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type =>
+        row.addEventListener(type, event => endGesture('pointer:' + event.pointerId)));
+      row.addEventListener('keydown', event => {
+        if (event.code !== 'Space' && event.code !== 'Enter') return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) startGesture('row:' + event.code + ':' + index, index);
+      });
+      row.addEventListener('keyup', event => {
+        if (event.code !== 'Space' && event.code !== 'Enter') return;
+        event.preventDefault();
+        endGesture('row:' + event.code + ':' + index);
+      });
+      row.addEventListener('blur', () => {
+        endGesture('row:Space:' + index);
+        endGesture('row:Enter:' + index);
+      });
+      // Activación de botón por tecnologías de asistencia sin evento de puntero.
+      row.addEventListener('click', event => {
+        if (event.detail !== 0) return;
+        const key = 'assist:' + index;
+        startGesture(key, index).then(() => setTimeout(() => endGesture(key), 180));
+      });
     });
+    window.addEventListener('blur', silenceAll);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) silenceAll(); });
+    window.addEventListener('pagehide', silenceAll);
 
-    // Reanudar el AudioContext con la primera interacción (click)
-    document.addEventListener('click', function() {
-      if (audioContext.state === 'suspended') {
-        audioContext.resume().then(() => {
-          console.log("AudioContext reanudado");
-        });
-      }
-    });
-
-    // Botón para alternar el estado del pedal
-    var pedalBtn = document.getElementById('pedalBtn');
-    pedalBtn.addEventListener('click', function() {
+    pedalBtn.setAttribute('aria-pressed', 'true');
+    pedalBtn.addEventListener('click', event => {
       pedalOn = !pedalOn;
-      pedalBtn.textContent = pedalOn ? "Pedal ON" : "Pedal OFF";
-      pedalBtn.style.backgroundColor = pedalOn ? "#d8b98b" : "#223139";
-      pedalBtn.style.color = pedalOn ? "#10171c" : "#f2ece0";
-      console.log("Pedal:", pedalOn ? "ON" : "OFF");
+      pedalBtn.textContent = pedalOn ? 'Pedal ON' : 'Pedal OFF';
+      pedalBtn.setAttribute('aria-pressed', String(pedalOn));
+      pedalBtn.style.backgroundColor = pedalOn ? '#d8b98b' : '#223139';
+      pedalBtn.style.color = pedalOn ? '#10171c' : '#f2ece0';
+      if (!pedalOn) {
+        // Al desactivar el pedal se liberan las notas sostenidas ya sin tecla pulsada.
+        const stillHeld = new Set([...held.values()].flatMap(item => item.voices));
+        [...voices].filter(voice => !stillHeld.has(voice)).forEach(releaseVoice);
+      }
+      if (event.detail > 0) pedalBtn.blur();
     });
 
-    // Añadir evento al selector de canciones de muestra para cargar la canción seleccionada
-    document.getElementById('sampleSongs').addEventListener('change', function() {
-      if (this.value) {
-        const fileName = this.value;
-        const url = "https://raw.githubusercontent.com/rafgim2/DreamTwist/main/" + encodeURIComponent(fileName);
-        loadMidiFromUrl(url, fileName);
-      }
-    });
+    loadInstrument();
+    if (!fileRequestId) loadMidiFromUrl('Handel & Halvorsen Passacaglia.mid');
   </script>
 </body>
 </html>
